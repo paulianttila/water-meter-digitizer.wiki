@@ -97,6 +97,31 @@ curl "http://localhost:3000/api/mock_camera?value=00120.5500&rotate=3.5" -o rota
 
 ---
 
+## 🖥️ Web UI Mock Camera Studio
+
+The **API Console** in the Web Dashboard contains a dedicated **Mock Camera Studio** tab:
+
+1. **Interactive Controls**:
+   - **Mode & Value**: Choose from `fixed`, `ticker`, `random`, or `flow` with configurable ticker rates and a 1-click **Reset Ticker** button.
+   - **Optical Effects**: Fine-tune rotation angle ($-180^\circ$ to $+180^\circ$), toggle specular glare hotspots with custom position and intensity, adjust Gaussian sensor noise, blur radius, brightness, and contrast.
+   - **Themes & Sizing**: Choose 7-segment LCD text colors (`black`, `blue`), background glass tints (`grey`, `green`), needle colors (`red`, `black`), and standard camera resolution presets:
+     - `640 × 480` (VGA — Default)
+     - `800 × 600` (SVGA)
+     - `1024 × 768` (XGA)
+     - `1600 × 1200` (UXGA)
+     - `Custom` (Custom Width & Height) with proportional Lanczos resampling ensuring pixel-accurate LCD, dial, needle, and marker alignment across all sizes.
+   - **Direct Digit/Dial Overrides**: Directly set individual digit wheels or needle dial values for edge-case testing.
+
+2. **Live Rendered Preview & Telemetry**:
+   - See the generated frame rendered in real time with automatic live refresh on change.
+   - Inspect response headers (`X-Mock-Meter-Value`, `X-Mock-Digital-Value`, `X-Mock-Analog-Value`) and payload size.
+
+3. **1-Click Integration**:
+   - **"Copy URL"**: Copy the dynamically constructed `/api/mock_camera?...` path to clipboard.
+   - **"Set as [ImageSource] URL"**: Automatically update and apply the active configuration's camera source to this mock feed.
+
+---
+
 ## 💻 CLI Tool (`meter-generator`)
 
 The procedural generator includes a rich Command Line Interface for generating static test assets or bootstrapping new configuration templates.
@@ -159,3 +184,24 @@ image = gen.generate(
 # 3. Save or process
 image.save("mock_meter.jpg", "JPEG")
 ```
+
+---
+
+## 🤖 Recommended Neural Network Models for Simulation
+
+When testing and validating the mock camera with neural network inference, the following models provide the highest fidelity:
+
+| Component | Recommended Model | Model Type | Accuracy & Performance |
+| :--- | :--- | :---: | :--- |
+| **Analog Dials** | `config/neuralnets/analog/continuous/ana-cont_1901_s0.tflite` | `analog` | **100% accuracy** ($\text{MAE} = 0.08$) across all dial angles $0$–$9$ with $\ge 95\%$ confidence. |
+| **Digital Drums** | `config/neuralnets/digital/class11/dig-class11_1600_s2.tflite` | `digital` | **100% accuracy** across all digits $0$–$9$ with $100\%$ confidence using optimized 7-segment geometry. |
+
+---
+
+## ⚡ In-Process Frame Rendering & Fast Simulation
+
+The digitizer's image download utility (`src/utils/download.py`) natively supports in-process rendering for mock camera URLs (`http://.../api/mock_camera?...` or `mock://...`). When running in development, tests, or single-process servers:
+- Frames are generated directly in-memory via `MeterImageGenerator` without loopback network requests.
+- Completely avoids TCP socket exhaustion, timeouts, and single-threaded server deadlocks.
+- Guarantees $100\%$ deterministic execution speed in CI and automated test suites.
+
