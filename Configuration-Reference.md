@@ -20,7 +20,7 @@ Global application paths and logging configuration.
 | `DigitalModelsDir` | string | `${ConfigDir}/neuralnets/digital` | Directory containing LiteRT/TFLite models for digital digits. |
 | `AnalogModelsDir` | string | `${ConfigDir}/neuralnets/analog` | Directory containing LiteRT/TFLite models for analog needles. |
 | `PreviousValueFile` | string | `${ConfigDir}/prevalue.ini` | File used to persist previous meter values across readouts. |
-| `MinConfidenceThreshold` | float | `50.0` | Minimum confidence percentage (0.0–100.0) required to accept digit/needle reading before invalidating (`N`). |
+| `MinConfidenceThreshold` | float | `50.0` | Minimum confidence percentage (0.0–100.0) required to accept digit/needle reading before invalidating (`?`). |
 
 ---
 
@@ -53,15 +53,21 @@ Optional pre-processing to crop and resize the raw image before alignment.
 ---
 
 ### `[ImageProcessing]`
-Color, contrast, brightness, and glare suppression adjustments.
+Color, gamma tone curves, contrast, brightness, spatial luminance unsharp masking, autocontrast, and glare suppression adjustments.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `Enabled` | boolean | `False` | Enable image filter adjustments. |
+| `Gamma` | float | `1.0` | Non-linear gamma curve adjustment (`< 1.0` brightens mid-tones, `> 1.0` darkens). |
 | `Contrast` | float | `1.0` | Contrast multiplier (`1.0` = unchanged). |
 | `Brightness` | float | `1.0` | Brightness multiplier (`1.0` = unchanged). |
 | `Color` | float | `1.0` | Color saturation multiplier (`1.0` = unchanged). |
-| `Sharpness` | float | `1.0` | Sharpness multiplier (`1.0` = unchanged). |
+| `Sharpness` | float | `1.0` | Standard sharpness multiplier (`1.0` = unchanged) when `SharpnessMode=standard`. |
+| `SharpnessMode` | string | `standard` | Sharpness algorithm: `standard` (Pillow), `unsharp_mask` (LAB Luminance Unsharp Mask), or `auto` (Adaptive auto-sharpen). |
+| `UnsharpRadius` | float | `1.0` | Gaussian blur standard deviation ($\sigma$) radius for unsharp masking. |
+| `UnsharpAmount` | float | `1.5` | Sharpening strength multiplier ($\alpha$) for high-frequency edge details. |
+| `UnsharpThreshold` | int | `3` | Noise coring threshold ($\Delta L$) to prevent amplifying sensor noise. |
+| `AutoSharpenCutImages` | boolean | `False` | Apply luminance unsharp masking individually to cropped digit/pointer ROI images before neural network inference. |
 | `GrayScale` | boolean | `False` | Convert image to grayscale. |
 | `AutoContrast` | boolean | `False` | Apply histogram autocontrast to the full image. |
 | `AutoContrastCutoffLow` | float | `2.0` | Lower percentile cutoff for full-image autocontrast. |
@@ -102,6 +108,7 @@ Settings for mechanical rolling odometer drums, digital LCD counters, and circul
 | `Names` | string | `""` | Comma-separated list of ROI names (e.g. `digit1, digit2` or `analog1, analog2`). |
 | `Modelfile` | string | `""` | Path to the LiteRT/TFLite model file. |
 | `Model` | string | `auto` | Model type (`auto`, `digital`, `digital100`, `analog`, `analog100`). |
+| `DetectNegativeSign` | boolean | `False` | (`[Digits]` only) Detect LCD minus sign (`-`) on digital ROIs displaying negative flow. |
 
 **`[Digits.<name>]`** / **`[Analog.<name>]`**:
 - `x`, `y`, `w`, `h`: Bounding box coordinates and dimensions for each ROI.
@@ -122,7 +129,7 @@ Defines logical output meters, string formatting, rate validation, and units.
 | `ConsistencyEnabled` | boolean | `False` | Enable rate validation against the previous stored reading. |
 | `AllowNegativeRates` | boolean | `False` | If `False`, decreasing counter readings are rejected. |
 | `MaxRateValue` | float | `0.0` | Maximum allowed change since the last valid reading. |
-| `UsePreviousValue` | boolean | `False` | Replace unreadable digits (`N`) with the last known good value. |
+| `UsePreviousValue` | boolean | `False` | Replace unreadable digits (`?`) with the last known good value. |
 | `PreValueFromFileMaxAge` | integer | `0` | Maximum age of persisted previous value in minutes (`0` = no limit). |
 | `UseExtendedResolution` | boolean | `False` | Append fractional sub-digit decimal from the last analog needle. |
 | `Unit` | string | `""` | Measurement unit displayed in API and GUI (e.g. `m³`, `L`). |
