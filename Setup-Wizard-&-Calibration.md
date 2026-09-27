@@ -4,55 +4,72 @@
 
 ---
 
-The **Setup Wizard** (accessible via the **Setup** tab at `/setup`) is an interactive 9-step guided workflow that steps you through acquiring a baseline frame, aligning geometric reference markers, tuning contrast & sharpness, drawing neural network ROIs, configuring virtual meters, and deploying live settings.
+The **Setup Wizard** (accessible via the **Setup** tab at `/setup`) is an interactive 10-step guided workflow that steps you through acquiring a baseline frame, selecting your meter archetype with auto-populated ROIs and CNN models, aligning geometric reference markers, tuning contrast & sharpness, positioning neural network ROIs, configuring virtual meters, and deploying live settings.
 
-## 🧭 9-Step Calibration Flow Overview
+## 🧭 10-Step Calibration Flow Overview
 
 ```
-[Step 1: Download Image]
+[Step 1: Meter Type (Presets & CNN)]
        │
        ▼
-[Step 2: Initial Rotate]
+[Step 2: Download Image]
        │
        ▼
-[Step 3: Reference Points]
+[Step 3: Initial Rotate]
        │
        ▼
-[Step 4: Image Adjust]
+[Step 4: Reference Points]
        │
        ▼
-[Step 5: Digital ROIs]
+[Step 5: Image Adjust]
        │
        ▼
-[Step 6: Analog ROIs]
+[Step 6: Digital ROIs]
        │
        ▼
-[Step 7: Meter Definitions]
+[Step 7: Analog ROIs]
        │
        ▼
-[Step 8: Services & MQTT]
+[Step 8: Meter Definitions]
        │
        ▼
-[Step 9: Review & Deploy]
+[Step 9: Services & MQTT]
+       │
+       ▼
+[Step 10: Review & Deploy]
 ```
 
 ---
 
 ## 📋 Step-by-Step Instructions
 
-### Step 1: Download Image
-- **Camera URL**: Enter your snapshot URL (e.g. `http://192.168.1.50/capture` or `file:///data/meter.jpg`).
+### Step 1: Meter Type Selection & Guided Presets
+- **Searchable Dropdown & Category Filters**: Search through predefined meter models or filter by category (*Smart*, *Mechanical*, *Generic Archetypes*, or *Custom*):
+  - **Axioma Qalcosonic W1**: European smart ultrasonic meter with cumulative total and instant flow registers. Pre-selects `class11` with negative flow detection.
+  - **Generic Archetypes**: LCD Cumulative, LCD Total + Flow, Mechanical 5+4, Drums Only, and Custom (Manual blank canvas).
+- **Adjustable Counts**: Fine-tune the number of integer digits, decimal digits, analog dials, or engineering units (`m³`, `L`, `gal`, `kWh`).
+- **Neural Network Recommendations**: View recommended neural network models and architectures matched to your physical hardware.
+- **Live Preview**: Inspect generated virtual meter format strings before continuing.
+- **Adding & Contributing Meter Models**: You can introduce new meter models without touching code by adding a single INI file into `config/meter_types/` (see `config/meter_types/README.md` and `_template.ini`). Each file defines `[Template]` metadata, default counts, declarative format templates (`"{digits}.{decimals}"` or `"{digits}.{analogs}"`), CNN model preferences, and standard configuration sections that automatically inherit default parameters. Because each model is in its own file, community PRs never conflict with one another!
+- **Preset Hot-Reloading**: Clicking the reload button (or reloading the page) instantly discovers newly added or edited `.ini` preset files and faceplate images from `config/meter_types/` without restarting the application.
+
+---
+
+### Step 2: Download Image
+- **Camera URL**: Enter your snapshot URL (e.g. `http://192.168.1.50/capture`, `file:///data/meter.jpg`, or select a bundled template model image like `model://axioma_qalcosonic_w1` or `model://mock_camera` from the dropdown). If an image exists for the selected preset, it is pre-populated automatically. You can also use the reload button next to the URL input to refresh available template images on demand.
 - **Network Timeout & Safety**: Configure HTTP timeout (1–60s) and minimum byte threshold to prevent partial frame writes.
 - **Action**: Click **Download** to capture and store the reference image.
 
 ---
 
-### Step 2: Initial Rotate
-- Rotate the image in 90° increments or use the fine-tuning angle slider until all meter numbers and dials are horizontally and vertically upright.
+### Step 3: Initial Rotate
+- Rotate the image in 90° increments (`-90°`, `180°`, `+90°`) or reset rotation until all meter numbers and dials are horizontally and vertically upright.
+- **✨ Align to Model Template**: If you selected a meter model preset in Step 1, click **Align to Model Template** to open the interactive alignment dialog on your upright photo. Pan (via mouse drag, arrow keys, or buttons) and scale (mouse wheel zoom to cursor, HUD buttons, or sliders) your camera picture directly underneath fixed template ROIs (alignment reference markers, digital digits, and analog dials). When you click **Apply Alignment & Calculate ROIs**, the wizard automatically projects and configures all reference markers, digital/analog ROIs, and fine rotation for your specific camera frame!
+
 
 ---
 
-### Step 3: Reference Points (Geometric Marker Alignment)
+### Step 4: Reference Points (Geometric Marker Alignment)
 - Define **exactly 3 high-contrast stationary reference markers** across the meter face.
 - The digitizer automatically crops template files (`${ConfigDir}/ref0.jpg`, `ref1.jpg`, `ref2.jpg`) and tracks their $(x, y)$ coordinates to compute a 2D affine transformation matrix on every subsequent capture.
 
@@ -67,7 +84,7 @@ The **Setup Wizard** (accessible via the **Setup** tab at `/setup`) is an intera
 
 ---
 
-### Step 4: Image Adjustments & Focus Metric
+### Step 5: Image Adjustments & Focus Metric
 - **⚡ Auto Enhance**: One-click analysis calculating optimal gamma, contrast, brightness, and sharpness parameters.
 - **Environment Presets**: Fast presets (*Crisp Text*, *Basement / Dim*, *Reflective Glass*, *Reset Defaults*).
 - **Gamma & Contrast**: Non-linear gamma curve slider (`0.2`–`3.0`) for recovering shadow details without washing out bright highlights.
@@ -78,24 +95,63 @@ The **Setup Wizard** (accessible via the **Setup** tab at `/setup`) is an intera
 
 ---
 
-### Step 5: Digital Region of Interest (ROIs)
-- Draw bounding boxes over mechanical odometer digits or digital LCD segments (`digit1`, `digit2`, `digit3`, ...).
+### Step 6: Digital Region of Interest (ROIs)
+- Bounding boxes over mechanical odometer digits or digital LCD segments (`digit1`, `digit2`, `digit3`, ...). If a preset was selected in Step 1, placeholder boxes are already created and centered for you to align!
+
+#### 📐 Crucial Sizing Rule: Inner Box Fits the Digit Number (20% Border)
+For digit models like `dig-class11_*`, the neural network recognizes the complete digit only and requires a **background border of 20% of the image size around the digit number itself**.
+
+In the Setup Wizard canvas, each digit ROI displays two nested rectangles:
+- **Outer Thicker Rectangle**: The complete cropped ROI sub-image extracted and passed to the CNN inference engine.
+- **Inner Thinner Rectangle**: Inset by exactly **20% on all four sides** (top, bottom, left, right), leaving 60% of the width and height in the center.
+- **Center Line**: The horizontal line at 50% height for vertical numeral centering.
+
+> [!IMPORTANT]
+> **When drawing or resizing a digit ROI, the inner thinner box size must be adjusted to fit exactly around the digit number in the picture** (when the number is stationary / upright and has not started rotating to the next position). Do not fit the outer box tightly around the number — fitting the inner box around the number automatically provides the mandatory 20% margin on all sides.
+
+<p align="left">
+  <img src="https://raw.githubusercontent.com/paulianttila/water-meter-digitizer/main/docs/images/ROI_drawing.jpg" alt="Digit ROI Inner Box Sizing Guide (20% Border)" width="320">
+</p>
+
+```text
+       ◄── 20% ──►◄──────── 60% ────────►◄── 20% ──►
+     ┌────────────┬──────────────────────┬────────────┐ ▲
+     │            │       Top 20%        │            │ │ 20%
+     ├────────────┼──────────────────────┼────────────┤ ▼
+     │            │┌────────────────────┐│            │ ▲
+     │            ││                    ││            │ │
+     │            ││    Digit Number    ││            │ │
+     │  Left 20%  │├─── ── ── ── ── ── ─┤│  Right 20% │ │ 60% (Inner Box)
+     │            ││  (Fits Inner Box)  ││            │ │
+     │            ││                    ││            │ │
+     │            │└────────────────────┘│            │ ▼
+     ├────────────┼──────────────────────┼────────────┤ ▲
+     │            │      Bottom 20%      │            │ │ 20%
+     └────────────┴──────────────────────┴────────────┘ ▼
+```
+
+
+
+
 - **Ordering**: Order from left (Most Significant Digit) to right (Least Significant Digit).
 - **Negative Sign Detection**: Enable `DetectNegativeSign` to recognize minus signs (`-`) for reverse flow meters.
-- **Model Selection**: Select `dig-class11_1701_s2.tflite` or `dig-class100_0168_s2_q.tflite`.
+- **Model Selection**: Automatically pre-selected by Step 1 (`dig-class11_*` for LCD or `dig-class100_*` for mechanical drums).
 - **Canvas Alignment Tools**: Use **Align Top/Bottom/Left/Right**, **Distribute Evenly**, and **Select All** to standardize digit heights and spacing.
+- **Reference Specification**: ROI drawing adheres to the [AI-on-the-edge-device ROI Configuration Guide](https://jomjol.github.io/AI-on-the-edge-device-docs/ROI-Configuration/).
+
+
 
 ---
 
-### Step 6: Analog Region of Interest (ROIs)
-- Draw circular/square bounding boxes centered on rotating analog needle dials (`analog1`, `analog2`, `analog3`, ...).
+### Step 7: Analog Region of Interest (ROIs)
+- Bounding boxes centered on rotating analog needle dials (`analog1`, `analog2`, `analog3`, ...). Pre-created if an analog preset was selected!
 - **Ordering**: Order dials from largest unit ($0.1$) to smallest unit ($0.0001$).
-- **Model Selection**: Select `ana-cont_1209_s2.tflite`.
+- **Model Selection**: Automatically pre-selected by Step 1 (`ana-cont_*`).
 
 ---
 
-### Step 7: Meters Definition & Consistency Rules
-- Define virtual meters combining the ROIs using bracket template syntax:
+### Step 8: Meters Definition & Consistency Rules
+- Virtual meters combining the ROIs using bracket template syntax (pre-configured from preset):
   ```ini
   [Meter.main]
   Value = {digit1}{digit2}{digit3}{digit4}{digit5}.{analog1}{analog2}{analog3}{analog4}
@@ -111,13 +167,13 @@ The **Setup Wizard** (accessible via the **Setup** tab at `/setup`) is an intera
 
 ---
 
-### Step 8: Services & Integrations
+### Step 9: Services & Integrations
 - **Poller**: Enable automated background cron schedule capture (e.g., `*/15 * * * * *` for every 15 seconds, or `0 */5 * * * *` for every 5 minutes).
 - **MQTT**: Configure broker host, port, topic prefix (`watermeter`), and Home Assistant Auto-Discovery.
 
 ---
 
-### Step 9: Final Review, Save & Live Deploy
+### Step 10: Final Review, Save & Live Deploy
 - Review generated `config.ini` in the embedded editor.
 - Click **Check Syntax** to validate INI integrity.
 - Click **Save Config** to persist `config.ini` and write reference images to disk.
